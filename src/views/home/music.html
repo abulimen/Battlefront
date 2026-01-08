@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Combat Arena: Battle Soundtrack</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Teko:wght@600;700&family=Rajdhani:wght@700&display=swap');
+        
+        body { font-family: 'Rajdhani', sans-serif; }
+        
+        .step { transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1); }
+        .step-active { 
+            background-color: #ef4444; 
+            border-color: #dc2626; 
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.8), inset 0 0 10px rgba(239, 68, 68, 0.5); 
+            transform: scale(1.1) translateY(-2px); 
+        }
+        .step-kick { border-bottom: 4px solid #f97316; }
+        
+        @keyframes radar {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .radar-sweep {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 200%; height: 200%;
+            background: conic-gradient(from 0deg, transparent 0%, rgba(239, 68, 68, 0.1) 10%, transparent 20%);
+            animation: radar 3s linear infinite;
+            pointer-events: none;
+        }
+
+        .combat-text { 
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.8), 0 2px 4px rgba(0,0,0,0.8); 
+            letter-spacing: 0.1em;
+        }
+        .combat-border { 
+            border: 2px solid rgba(239, 68, 68, 0.3); 
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.15); 
+        }
+        
+        @keyframes pulse-intensity {
+            0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.6); }
+        }
+        .intensity-pulse {
+            animation: pulse-intensity 0.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-[#0a0a0a] text-zinc-100 min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden">
+
+    <div id="main-container" class="max-w-4xl w-full bg-[#121212] border-2 border-red-900/40 rounded-3xl p-8 md:p-12 shadow-[0_0_60px_rgba(0,0,0,1)] relative overflow-hidden">
+        <div class="radar-sweep"></div>
+        
+        <!-- Danger Zones -->
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-red-600/5 blur-[140px] rounded-full"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-orange-600/5 blur-[140px] rounded-full"></div>
+        
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 relative z-10">
+            <div>
+                <h1 class="text-5xl md:text-6xl font-black tracking-tight text-white uppercase leading-none combat-text" style="font-family: 'Teko', sans-serif;">
+                    COMBAT<br><span class="text-red-500 text-6xl md:text-7xl">ARENA</span>
+                </h1>
+                <p class="text-orange-400 font-mono text-[9px] uppercase tracking-[0.5em] mt-4 opacity-70">BATTLE THEME // 135 BPM // ENGAGEMENT PROTOCOL</p>
+            </div>
+            <button id="master-toggle" class="mt-8 md:mt-0 px-10 py-5 bg-red-600 text-white font-black rounded-lg uppercase tracking-widest transition-all active:scale-95 hover:bg-red-500 hover:shadow-[0_0_40px_rgba(239,68,68,0.5)] border-b-4 border-red-800 text-lg">
+                DEPLOY
+            </button>
+        </div>
+
+        <!-- Combat Grid -->
+        <div class="grid grid-cols-8 md:grid-cols-16 gap-2 mb-8 relative z-10">
+            <script>
+                for(let i=0; i<16; i++) {
+                    const isKick = i % 4 === 0;
+                    document.write(`<div id="step-${i}" class="h-12 rounded-lg border-2 ${isKick ? 'step-kick border-orange-900/60 bg-orange-950/30' : 'border-zinc-800 bg-zinc-900/40'} flex items-center justify-center text-[9px] font-black text-zinc-700 step">${(i+1).toString().padStart(2, '0')}</div>`);
+                }
+            </script>
+        </div>
+
+        <!-- Battle Status -->
+        <div class="bg-black/50 p-6 rounded-2xl combat-border mb-6 relative z-10">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[8px] uppercase font-bold text-red-500 tracking-[0.4em] mb-1">COMBAT PHASE</div>
+                    <div class="text-3xl font-black text-white" id="section-display" style="font-family: 'Teko', sans-serif;">STANDBY</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[8px] uppercase font-bold text-orange-400 tracking-[0.4em] mb-1">MISSION TIMER</div>
+                    <div class="text-4xl font-black font-mono text-white" id="time-display">00:00</div>
+                </div>
+            </div>
+            <div class="mt-5 bg-zinc-900/70 h-3 rounded-full overflow-hidden border border-zinc-800/50">
+                <div id="progress-bar" class="bg-gradient-to-r from-red-600 via-orange-500 to-red-600 h-full transition-all duration-100" style="width: 0%; background-size: 200% 100%; animation: shimmer 2s linear infinite;">
+                </div>
+            </div>
+        </div>
+
+        <!-- Weapon Systems -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 relative z-10">
+            <div class="bg-black/50 p-5 rounded-2xl combat-border flex flex-col justify-center items-center">
+                <div class="text-[8px] uppercase font-bold text-orange-400 mb-2 tracking-[0.4em]">BEAT SYNC</div>
+                <div class="text-3xl font-black font-mono text-white tracking-tighter" id="beat-display">00.00</div>
+            </div>
+
+            <div class="bg-black/50 p-5 rounded-2xl combat-border">
+                <div class="text-[8px] uppercase font-bold text-red-500 tracking-widest mb-3">ACTIVE WEAPONS</div>
+                <div class="grid grid-cols-2 gap-2 text-[10px]">
+                    <div class="flex items-center gap-2">
+                        <div id="layer-kick" class="w-2.5 h-2.5 rounded-full bg-zinc-700"></div>
+                        <span class="text-zinc-500 font-bold">KICK</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="layer-snare" class="w-2.5 h-2.5 rounded-full bg-zinc-700"></div>
+                        <span class="text-zinc-500 font-bold">SNARE</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="layer-hats" class="w-2.5 h-2.5 rounded-full bg-zinc-700"></div>
+                        <span class="text-zinc-500 font-bold">HATS</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="layer-toms" class="w-2.5 h-2.5 rounded-full bg-zinc-700"></div>
+                        <span class="text-zinc-500 font-bold">TOMS</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="layer-bass" class="w-2.5 h-2.5 rounded-full bg-zinc-700"></div>
+                        <span class="text-zinc-500 font-bold">BASS</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="layer-guitar" class="w-2.5 h-2.5 rounded-full bg-zinc-700"></div>
+                        <span class="text-zinc-500 font-bold">GUITAR</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-black/50 p-5 rounded-2xl combat-border flex flex-col justify-center items-center" id="intensity-meter">
+                <div class="text-[8px] uppercase font-bold text-red-500 mb-2 tracking-[0.4em]">INTENSITY</div>
+                <div class="text-5xl font-black text-red-500" id="intensity-display" style="font-family: 'Teko', sans-serif;">0%</div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+
+    <script>
+        let audioCtx = null;
+        let isPlaying = false;
+        let nextNoteTime = 0;
+        let currentStep = 0;
+        let startTime = 0;
+        const bpm = 135; // Moderate tempo - perfect for action
+        const secondsPerStep = (60.0 / bpm) / 4;
+        const totalDuration = 60;
+
+        const masterBtn = document.getElementById('master-toggle');
+        const beatDisplay = document.getElementById('beat-display');
+        const sectionDisplay = document.getElementById('section-display');
+        const timeDisplay = document.getElementById('time-display');
+        const progressBar = document.getElementById('progress-bar');
+        const intensityDisplay = document.getElementById('intensity-display');
+        const intensityMeter = document.getElementById('intensity-meter');
+
+        const layers = {
+            kick: document.getElementById('layer-kick'),
+            snare: document.getElementById('layer-snare'),
+            hats: document.getElementById('layer-hats'),
+            toms: document.getElementById('layer-toms'),
+            bass: document.getElementById('layer-bass'),
+            guitar: document.getElementById('layer-guitar')
+        };
+
+        function updateLayerIndicator(layer, active) {
+            if (active) {
+                layers[layer].classList.remove('bg-zinc-700');
+                layers[layer].classList.add('bg-red-500', 'shadow-[0_0_8px_rgba(239,68,68,0.8)]');
+            } else {
+                layers[layer].classList.add('bg-zinc-700');
+                layers[layer].classList.remove('bg-red-500', 'shadow-[0_0_8px_rgba(239,68,68,0.8)]');
+            }
+        }
+
+        // --- WEAPON SYSTEMS (SOUND ENGINES) ---
+        
+        const playKick = (t, vol = 1.3) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.frequency.setValueAtTime(180, t);
+            osc.frequency.exponentialRampToValueAtTime(30, t + 0.18);
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+            osc.connect(g).connect(audioCtx.destination);
+            osc.start(t); osc.stop(t + 0.18);
+        };
+
+        const playSnare = (t, vol = 0.8, tight = false) => {
+            const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * (tight ? 0.1 : 0.15), audioCtx.sampleRate);
+            const data = buf.getChannelData(0);
+            for(let i=0; i<data.length; i++) data[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const f = audioCtx.createBiquadFilter();
+            f.type = 'bandpass'; 
+            f.frequency.value = tight ? 3000 : 2500;
+            f.Q.value = 1;
+            const g = audioCtx.createGain();
+            const duration = tight ? 0.1 : 0.15;
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+            src.connect(f).connect(g).connect(audioCtx.destination);
+            src.start(t);
+        };
+
+        const playSnareRoll = (t, count = 4) => {
+            const interval = 0.05;
+            for (let i = 0; i < count; i++) {
+                playSnare(t + (i * interval), 0.4 + (i * 0.15), true);
+            }
+        };
+
+        const playTom = (t, pitch = 100, vol = 0.6) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.frequency.setValueAtTime(pitch, t);
+            osc.frequency.exponentialRampToValueAtTime(pitch * 0.5, t + 0.15);
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+            osc.connect(g).connect(audioCtx.destination);
+            osc.start(t); osc.stop(t + 0.15);
+        };
+
+        const playTomFill = (t) => {
+            playTom(t, 150, 0.7);
+            playTom(t + 0.08, 120, 0.65);
+            playTom(t + 0.16, 90, 0.6);
+        };
+
+        const playHat = (t, vol=0.2, open=false) => {
+            const duration = open ? 0.12 : 0.04;
+            const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * duration, audioCtx.sampleRate);
+            const data = buf.getChannelData(0);
+            for(let i=0; i<data.length; i++) data[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const f = audioCtx.createBiquadFilter();
+            f.type = 'highpass'; 
+            f.frequency.value = 7000;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+            src.connect(f).connect(g).connect(audioCtx.destination);
+            src.start(t);
+        };
+
+        const playBass = (t, freq, duration = 0.15, aggressive = false) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            const f = audioCtx.createBiquadFilter();
+            const dist = audioCtx.createWaveShaper();
+            
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+            
+            f.type = 'lowpass';
+            f.frequency.setValueAtTime(aggressive ? 800 : 600, t);
+            f.Q.value = aggressive ? 15 : 10;
+
+            // Add distortion for aggressive bass
+            if (aggressive) {
+                const curve = new Float32Array(256);
+                for (let i = 0; i < 256; i++) {
+                    const x = i * 2 / 256 - 1;
+                    curve[i] = Math.tanh(x * 3);
+                }
+                dist.curve = curve;
+            }
+
+            g.gain.setValueAtTime(aggressive ? 0.4 : 0.3, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+            if (aggressive) {
+                osc.connect(dist).connect(f).connect(g).connect(audioCtx.destination);
+            } else {
+                osc.connect(f).connect(g).connect(audioCtx.destination);
+            }
+            osc.start(t); osc.stop(t + duration);
+        };
+
+        const playGuitar = (t, freqs, duration = 0.25, heavy = false) => {
+            freqs.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                const dist = audioCtx.createWaveShaper();
+                const f = audioCtx.createBiquadFilter();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, t);
+                
+                // Heavy distortion
+                const curve = new Float32Array(256);
+                const amount = heavy ? 6 : 4;
+                for (let j = 0; j < 256; j++) {
+                    const x = j * 2 / 256 - 1;
+                    curve[j] = Math.tanh(x * amount);
+                }
+                dist.curve = curve;
+                
+                f.type = 'bandpass';
+                f.frequency.value = 1500;
+                f.Q.value = 2;
+
+                g.gain.setValueAtTime(0.15, t);
+                g.gain.setValueAtTime(0.15, t + duration - 0.05);
+                g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+                osc.connect(dist).connect(f).connect(g).connect(audioCtx.destination);
+                osc.start(t); osc.stop(t + duration);
+            });
+        };
+
+        function getCombatPhase(elapsed) {
+            if (elapsed < 8) return { 
+                name: 'FIRST CONTACT', 
+                layers: ['kick', 'hats'], 
+                intensity: 30,
+                aggressive: false 
+            };
+            if (elapsed < 16) return { 
+                name: 'ENGAGEMENT', 
+                layers: ['kick', 'snare', 'hats', 'bass'], 
+                intensity: 50,
+                aggressive: false 
+            };
+            if (elapsed < 24) return { 
+                name: 'HEAVY ASSAULT', 
+                layers: ['kick', 'snare', 'hats', 'toms', 'bass', 'guitar'], 
+                intensity: 85,
+                aggressive: true 
+            };
+            if (elapsed < 32) return { 
+                name: 'TACTICAL HOLD', 
+                layers: ['kick', 'hats', 'bass'], 
+                intensity: 40,
+                aggressive: false 
+            };
+            if (elapsed < 40) return { 
+                name: 'SECOND WAVE', 
+                layers: ['kick', 'snare', 'hats', 'bass', 'guitar'], 
+                intensity: 75,
+                aggressive: true 
+            };
+            if (elapsed < 48) return { 
+                name: 'FINAL PUSH', 
+                layers: ['kick', 'snare', 'hats', 'toms', 'bass', 'guitar'], 
+                intensity: 100,
+                aggressive: true 
+            };
+            if (elapsed < 56) return { 
+                name: 'CLEANUP', 
+                layers: ['kick', 'snare', 'hats', 'bass'], 
+                intensity: 60,
+                aggressive: false 
+            };
+            return { 
+                name: 'SECURE', 
+                layers: ['kick', 'hats'], 
+                intensity: 20,
+                aggressive: false 
+            };
+        }
+
+        function scheduler() {
+            while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                scheduleStep(currentStep, nextNoteTime);
+                nextNoteTime += secondsPerStep;
+                currentStep = (currentStep + 1) % 16;
+            }
+            
+            const elapsed = audioCtx.currentTime - startTime;
+            if (elapsed >= totalDuration) {
+                stop();
+                return;
+            }
+            
+            if(isPlaying) requestAnimationFrame(scheduler);
+        }
+
+        function scheduleStep(step, time) {
+            const elapsed = time - startTime;
+            const phase = getCombatPhase(elapsed);
+            
+            // Root note for music (E)
+            const root = 82.41; // E2
+            
+            // Bass riff pattern - aggressive and syncopated
+            const bassRiff = [
+                root, root * 1.5, root, root * 1.33, // E, B, E, A
+                root, root * 1.5, root * 1.33, root * 1.5 // E, B, A, B
+            ];
+
+            // Guitar power chord progressions
+            const guitarChords = {
+                0: [root, root * 2, root * 3], // E power chord
+                4: [root * 1.33, root * 2.66, root * 4], // A power chord
+                8: [root * 1.5, root * 3, root * 4.5], // B power chord
+                12: [root * 1.33, root * 2.66, root * 4] // A power chord
+            };
+            
+            // KICK - Syncopated pattern for combat feel
+            if (phase.layers.includes('kick')) {
+                if (step % 4 === 0) playKick(time, 1.4); // Strong downbeat
+                if (phase.aggressive && step % 4 === 3) playKick(time, 1.0); // Syncopation
+            }
+            
+            // SNARE - Combat-style patterns with rolls
+            if (phase.layers.includes('snare')) {
+                if (step % 8 === 4) playSnare(time, 0.9); // Main backbeat
+                if (phase.aggressive) {
+                    if (step % 16 === 14) playSnareRoll(time, 4); // Roll before measure
+                    if (step % 8 === 6) playSnare(time, 0.5); // Ghost note
+                }
+            }
+            
+            // TOMS - Fills at transitions
+            if (phase.layers.includes('toms') && step % 16 === 15) {
+                playTomFill(time);
+            }
+            
+            // HI-HATS - Driving 8th note pattern
+            if (phase.layers.includes('hats')) {
+                if (step % 2 === 0) playHat(time, 0.2); // Closed
+                if (step % 4 === 2) playHat(time, 0.3, true); // Open accent
+            }
+            
+            // BASS - Aggressive riff
+            if (phase.layers.includes('bass')) {
+                const bassNote = bassRiff[step % 8];
+                playBass(time, bassNote, 0.15, phase.aggressive);
+            }
+            
+            // GUITAR - Power chords on strong beats
+            if (phase.layers.includes('guitar')) {
+                if (guitarChords[step]) {
+                    playGuitar(time, guitarChords[step], 0.3, phase.aggressive);
+                }
+                // Palm-muted rhythm guitar
+                if (phase.aggressive && step % 2 === 1) {
+                    playGuitar(time, [root * 2], 0.1, false);
+                }
+            }
+
+            // UI Updates
+            setTimeout(() => {
+                document.querySelectorAll('.step').forEach(s => s.classList.remove('step-active'));
+                const el = document.getElementById(`step-${step}`);
+                if (el) el.classList.add('step-active');
+                
+                const beat = Math.floor(step / 4) + 1;
+                const sub = (step % 4) + 1;
+                beatDisplay.innerText = `${beat.toString().padStart(2, '0')}.${sub.toString().padStart(2, '0')}`;
+                
+                const currentElapsed = audioCtx.currentTime - startTime;
+                const currentPhase = getCombatPhase(currentElapsed);
+                sectionDisplay.innerText = currentPhase.name;
+                
+                const mins = Math.floor(currentElapsed / 60);
+                const secs = Math.floor(currentElapsed % 60);
+                timeDisplay.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                
+                const progress = (currentElapsed / totalDuration) * 100;
+                progressBar.style.width = `${Math.min(progress, 100)}%`;
+                
+                intensityDisplay.innerText = `${currentPhase.intensity}%`;
+                
+                if (currentPhase.intensity > 70) {
+                    intensityMeter.classList.add('intensity-pulse');
+                } else {
+                    intensityMeter.classList.remove('intensity-pulse');
+                }
+                
+                Object.keys(layers).forEach(layer => {
+                    updateLayerIndicator(layer, currentPhase.layers.includes(layer));
+                });
+            }, (time - audioCtx.currentTime) * 1000);
+        }
+
+        function stop() {
+            isPlaying = false;
+            masterBtn.innerText = "DEPLOY";
+            masterBtn.classList.replace('bg-zinc-800', 'bg-red-600');
+            currentStep = 0;
+            sectionDisplay.innerText = "MISSION COMPLETE";
+            intensityMeter.classList.remove('intensity-pulse');
+            Object.keys(layers).forEach(layer => updateLayerIndicator(layer, false));
+        }
+
+        masterBtn.addEventListener('click', () => {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            if (isPlaying) {
+                stop();
+                audioCtx.suspend();
+            } else {
+                isPlaying = true;
+                masterBtn.innerText = "ABORT";
+                masterBtn.classList.replace('bg-red-600', 'bg-zinc-800');
+                audioCtx.resume();
+                startTime = audioCtx.currentTime;
+                nextNoteTime = audioCtx.currentTime;
+                currentStep = 0;
+                progressBar.style.width = '0%';
+                scheduler();
+            }
+        });
+    </script>
+</body>
+</html>
